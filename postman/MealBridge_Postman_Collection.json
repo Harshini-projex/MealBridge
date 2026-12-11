@@ -1,0 +1,2236 @@
+{
+  "info": {
+    "name": "MealBridge API",
+    "description": "Importable collection for the implemented MealBridge Express API. Configure loginEmail/loginPassword for a seeded account, then run the donor, NGO and admin sequences in the testing guide. Public endpoints explicitly disable inherited bearer auth.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const now = new Date(); const run = `${now.getTime()}-${Math.random().toString(36).slice(2,8)}`; pm.environment.set('donorRegistrationEmail', `donor-${run}@example.org`); pm.environment.set('ngoRegistrationEmail', `ngo-${run}@example.org`); pm.environment.set('preparationDate', new Date(now.getTime() - 60 * 60 * 1000).toISOString()); pm.environment.set('futureDeadline', new Date(now.getTime() + 48 * 60 * 60 * 1000).toISOString()); pm.environment.set('futurePickup', new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString());"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5001"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "donorToken",
+      "value": ""
+    },
+    {
+      "key": "ngoToken",
+      "value": ""
+    },
+    {
+      "key": "adminToken",
+      "value": ""
+    },
+    {
+      "key": "loginEmail",
+      "value": ""
+    },
+    {
+      "key": "loginPassword",
+      "value": ""
+    },
+    {
+      "key": "donorRegistrationEmail",
+      "value": ""
+    },
+    {
+      "key": "ngoRegistrationEmail",
+      "value": ""
+    },
+    {
+      "key": "donationId",
+      "value": ""
+    },
+    {
+      "key": "requestId",
+      "value": ""
+    },
+    {
+      "key": "pickupId",
+      "value": ""
+    },
+    {
+      "key": "userId",
+      "value": ""
+    },
+    {
+      "key": "notificationId",
+      "value": ""
+    },
+    {
+      "key": "reportId",
+      "value": ""
+    },
+    {
+      "key": "preparationDate",
+      "value": ""
+    },
+    {
+      "key": "futureDeadline",
+      "value": ""
+    },
+    {
+      "key": "futurePickup",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "01 - Authentication",
+      "item": [
+        {
+          "name": "Health check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "health"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Request completed successfully', function () { pm.expect(pm.response.code).to.be.within(200,299); });",
+                  "pm.test('Error responses include a useful message', function () { if (pm.response.code >= 400) pm.expect(pm.response.json()).to.have.property('error'); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { try { const data = pm.response.json(); if (data.token) { pm.environment.set('token', data.token); if (data.user?.role) pm.environment.set(data.user.role + 'Token', data.token); if (data.donation?._id) pm.environment.set('donationId', data.donation._id); if (data.request?._id) pm.environment.set('requestId', data.request._id); if (data.pickup?._id) pm.environment.set('pickupId', data.pickup._id); } if (pm.info.requestName === 'Register NGO' && data.user?._id) pm.environment.set('userId', data.user._id); if (data.items?.[0]?._id) { if (pm.info.requestName === 'Pending NGOs' && !pm.environment.get('userId')) pm.environment.set('userId', data.items[0]._id); if (pm.info.requestName === 'My pickups') { const match = data.items.find(p => p.request?._id === pm.environment.get('requestId')); pm.environment.set('pickupId', (match || data.items[0])._id); } if (pm.info.requestName === 'My requests') pm.environment.set('requestId', data.items[0]._id); if (pm.info.requestName === 'List notifications') pm.environment.set('notificationId', data.items[0]._id); if (['Admin reports list','My reports'].includes(pm.info.requestName)) pm.environment.set('reportId', data.items[0]._id); } } catch (_) {} }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register donor",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Aarav Rao\",\n  \"organizationName\": \"Namma Oota Cafe\",\n  \"email\": \"{{donorRegistrationEmail}}\",\n  \"password\": \"DemoPassword123\",\n  \"role\": \"donor\",\n  \"phone\": \"+91 98765 43210\",\n  \"donorType\": \"Cafe\",\n  \"address\": \"Indiranagar, Bengaluru, Karnataka\",\n  \"latitude\": 12.9784,\n  \"longitude\": 77.6408\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Request completed successfully', function () { pm.expect(pm.response.code).to.be.within(200,299); });",
+                  "pm.test('Error responses include a useful message', function () { if (pm.response.code >= 400) pm.expect(pm.response.json()).to.have.property('error'); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { try { const data = pm.response.json(); if (data.token) { pm.environment.set('token', data.token); if (data.user?.role) pm.environment.set(data.user.role + 'Token', data.token); if (data.donation?._id) pm.environment.set('donationId', data.donation._id); if (data.request?._id) pm.environment.set('requestId', data.request._id); if (data.pickup?._id) pm.environment.set('pickupId', data.pickup._id); } if (pm.info.requestName === 'Register NGO' && data.user?._id) pm.environment.set('userId', data.user._id); if (data.items?.[0]?._id) { if (pm.info.requestName === 'Pending NGOs' && !pm.environment.get('userId')) pm.environment.set('userId', data.items[0]._id); if (pm.info.requestName === 'My pickups') { const match = data.items.find(p => p.request?._id === pm.environment.get('requestId')); pm.environment.set('pickupId', (match || data.items[0])._id); } if (pm.info.requestName === 'My requests') pm.environment.set('requestId', data.items[0]._id); if (pm.info.requestName === 'List notifications') pm.environment.set('notificationId', data.items[0]._id); if (['Admin reports list','My reports'].includes(pm.info.requestName)) pm.environment.set('reportId', data.items[0]._id); } } catch (_) {} }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register NGO",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Meera Nair\",\n  \"organizationName\": \"Bengaluru Seva Foundation\",\n  \"email\": \"{{ngoRegistrationEmail}}\",\n  \"password\": \"DemoPassword123\",\n  \"role\": \"ngo\",\n  \"registrationNumber\": \"NGO-DEMO-1\",\n  \"address\": \"Ulsoor, Bengaluru, Karnataka\",\n  \"serviceArea\": \"Bengaluru, Karnataka\",\n  \"collectionCapacity\": 40,\n  \"preferredCategories\": [\n    \"Cooked Meals\"\n  ],\n  \"verificationDocumentUrl\": \"https://example.org/registration.pdf\",\n  \"latitude\": 12.981,\n  \"longitude\": 77.62\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Request completed successfully', function () { pm.expect(pm.response.code).to.be.within(200,299); });",
+                  "pm.test('Error responses include a useful message', function () { if (pm.response.code >= 400) pm.expect(pm.response.json()).to.have.property('error'); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { try { const data = pm.response.json(); if (data.token) { pm.environment.set('token', data.token); if (data.user?.role) pm.environment.set(data.user.role + 'Token', data.token); if (data.donation?._id) pm.environment.set('donationId', data.donation._id); if (data.request?._id) pm.environment.set('requestId', data.request._id); if (data.pickup?._id) pm.environment.set('pickupId', data.pickup._id); } if (pm.info.requestName === 'Register NGO' && data.user?._id) pm.environment.set('userId', data.user._id); if (data.items?.[0]?._id) { if (pm.info.requestName === 'Pending NGOs' && !pm.environment.get('userId')) pm.environment.set('userId', data.items[0]._id); if (pm.info.requestName === 'My pickups') { const match = data.items.find(p => p.request?._id === pm.environment.get('requestId')); pm.environment.set('pickupId', (match || data.items[0])._id); } if (pm.info.requestName === 'My requests') pm.environment.set('requestId', data.items[0]._id); if (pm.info.requestName === 'List notifications') pm.environment.set('notificationId', data.items[0]._id); if (['Admin reports list','My reports'].includes(pm.info.requestName)) pm.environment.set('reportId', data.items[0]._id); } } catch (_) {} }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{loginEmail}}\",\n  \"password\": \"{{loginPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Request completed successfully', function () { pm.expect(pm.response.code).to.be.within(200,299); });",
+                  "pm.test('Error responses include a useful message', function () { if (pm.response.code >= 400) pm.expect(pm.response.json()).to.have.property('error'); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { try { const data = pm.response.json(); if (data.token) { pm.environment.set('token', data.token); if (data.user?.role) pm.environment.set(data.user.role + 'Token', data.token); if (data.donation?._id) pm.environment.set('donationId', data.donation._id); if (data.request?._id) pm.environment.set('requestId', data.request._id); if (data.pickup?._id) pm.environment.set('pickupId', data.pickup._id); } if (pm.info.requestName === 'Register NGO' && data.user?._id) pm.environment.set('userId', data.user._id); if (data.items?.[0]?._id) { if (pm.info.requestName === 'Pending NGOs' && !pm.environment.get('userId')) pm.environment.set('userId', data.items[0]._id); if (pm.info.requestName === 'My pickups') { const match = data.items.find(p => p.request?._id === pm.environment.get('requestId')); pm.environment.set('pickupId', (match || data.items[0])._id); } if (pm.info.requestName === 'My requests') pm.environment.set('requestId', data.items[0]._id); if (pm.info.requestName === 'List notifications') pm.environment.set('notificationId', data.items[0]._id); if (['Admin reports list','My reports'].includes(pm.info.requestName)) pm.environment.set('reportId', data.items[0]._id); } } catch (_) {} }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Current user",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "me"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Request completed successfully', function () { pm.expect(pm.response.code).to.be.within(200,299); });",
+                  "pm.test('Error responses include a useful message', function () { if (pm.response.code >= 400) pm.expect(pm.response.json()).to.have.property('error'); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { try { const data = pm.response.json(); if (data.token) { pm.environment.set('token', data.token); if (data.user?.role) pm.environment.set(data.user.role + 'Token', data.token); if (data.donation?._id) pm.environment.set('donationId', data.donation._id); if (data.request?._id) pm.environment.set('requestId', data.request._id); if (data.pickup?._id) pm.environment.set('pickupId', data.pickup._id); } if (pm.info.requestName === 'Register NGO' && data.user?._id) pm.environment.set('userId', data.user._id); if (data.items?.[0]?._id) { if (pm.info.requestName === 'Pending NGOs' && !pm.environment.get('userId')) pm.environment.set('userId', data.items[0]._id); if (pm.info.requestName === 'My pickups') { const match = data.items.find(p => p.request?._id === pm.environment.get('requestId')); pm.environment.set('pickupId', (match || data.items[0])._id); } if (pm.info.requestName === 'My requests') pm.environment.set('requestId', data.items[0]._id); if (pm.info.requestName === 'List notifications') pm.environment.set('notificationId', data.items[0]._id); if (['Admin reports list','My reports'].includes(pm.info.requestName)) pm.environment.set('reportId', data.items[0]._id); } } catch (_) {} }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "logout"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Request completed successfully', function () { pm.expect(pm.response.code).to.be.within(200,299); });",
+                  "pm.test('Error responses include a useful message', function () { if (pm.response.code >= 400) pm.expect(pm.response.json()).to.have.property('error'); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { try { const data = pm.response.json(); if (data.token) { pm.environment.set('token', data.token); if (data.user?.role) pm.environment.set(data.user.role + 'Token', data.token); if (data.donation?._id) pm.environment.set('donationId', data.donation._id); if (data.request?._id) pm.environment.set('requestId', data.request._id); if (data.pickup?._id) pm.environment.set('pickupId', data.pickup._id); } if (pm.info.requestName === 'Register NGO' && data.user?._id) pm.environment.set('userId', data.user._id); if (data.items?.[0]?._id) { if (pm.info.requestName === 'Pending NGOs' && !pm.environment.get('userId')) pm.environment.set('userId', data.items[0]._id); if (pm.info.requestName === 'My pickups') { const match = data.items.find(p => p.request?._id === pm.environment.get('requestId')); pm.environment.set('pickupId', (match || data.items[0])._id); } if (pm.info.requestName === 'My requests') pm.environment.set('requestId', data.items[0]._id); if (pm.info.requestName === 'List notifications') pm.environment.set('notificationId', data.items[0]._id); if (['Admin reports list','My reports'].includes(pm.info.requestName)) pm.environment.set('reportId', data.items[0]._id); } } catch (_) {} }"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 - User Management",
+      "item": [
+        {
+          "name": "Get profile",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "profile"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Request completed successfully', function () { pm.expect(pm.response.code).to.be.within(200,299); });",
+                  "pm.test('Error responses include a useful message', function () { if (pm.response.code >= 400) pm.expect(pm.response.json()).to.have.property('error'); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { try { const data = pm.response.json(); if (data.token) { pm.environment.set('token', data.token); if (data.user?.role) pm.environment.set(data.user.role + 'Token', data.token); if (data.donation?._id) pm.environment.set('donationId', data.donation._id); if (data.request?._id) pm.environment.set('requestId', data.request._id); if (data.pickup?._id) pm.environment.set('pickupId', data.pickup._id); } if (pm.info.requestName === 'Register NGO' && data.user?._id) pm.environment.set('userId', data.user._id); if (data.items?.[0]?._id) { if (pm.info.requestName === 'Pending NGOs' && !pm.environment.get('userId')) pm.environment.set('userId', data.items[0]._id); if (pm.info.requestName === 'My pickups') { const match = data.items.find(p => p.request?._id === pm.environment.get('requestId')); pm.environment.set('pickupId', (match || data.items[0])._id); } if (pm.info.requestName === 'My requests') pm.environment.set('requestId', data.items[0]._id); if (pm.info.requestName === 'List notifications') pm.environment.set('notificationId', data.items[0]._id); if (['Admin reports list','My reports'].includes(pm.info.requestName)) pm.environment.set('reportId', data.items[0]._id); } } catch (_) {} }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update profile",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "profile"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"+91 98765 43220\",\n  \"address\": \"Updated address\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Request completed successfully', function () { pm.expect(pm.response.code).to.be.within(200,299); });",
+                  "pm.test('Error responses include a useful message', function () { if (pm.response.code >= 400) pm.expect(pm.response.json()).to.have.property('error'); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { try { const data = pm.response.json(); if (data.token) { pm.environment.set('token', data.token); if (data.user?.role) pm.environment.set(data.user.role + 'Token', data.token); if (data.donation?._id) pm.environment.set('donationId', data.donation._id); if (data.request?._id) pm.environment.set('requestId', data.request._id); if (data.pickup?._id) pm.environment.set('pickupId', data.pickup._id); } if (pm.info.requestName === 'Register NGO' && data.user?._id) pm.environment.set('userId', data.user._id); if (data.items?.[0]?._id) { if (pm.info.requestName === 'Pending NGOs' && !pm.environment.get('userId')) pm.environment.set('userId', data.items[0]._id); if (pm.info.requestName === 'My pickups') { const match = data.items.find(p => p.request?._id === pm.environment.get('requestId')); pm.environment.set('pickupId', (match || data.items[0])._id); } if (pm.info.requestName === 'My requests') pm.environment.set('requestId', data.items[0]._id); if (pm.info.requestName === 'List notifications') pm.environment.set('notificationId', data.items[0]._id); if (['Admin reports list','My reports'].includes(pm.info.requestName)) pm.environment.set('reportId', data.items[0]._id); } } catch (_) {} }"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 - Donations",
+      "item": [
+        {
+          "name": "Create donation (JSON)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/donations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "donations"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Bengaluru lemon rice meal packs\",\n  \"description\": \"Fresh vegetarian lemon rice and seasonal vegetables for community distribution\",\n  \"category\": \"Cooked Meals\",\n  \"quantity\": 20,\n  \"unit\": \"meals\",\n  \"preparationDate\": \"{{preparationDate}}\",\n  \"deadline\": \"{{futureDeadline}}\",\n  \"foodType\": \"vegetarian\",\n  \"pickupAddress\": \"Indiranagar, Bengaluru, Karnataka\",\n  \"latitude\": 12.981,\n  \"longitude\": 77.62\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Request completed successfully', function () { pm.expect(pm.response.code).to.be.within(200,299); });",
+                  "pm.test('Error responses include a useful message', function () { if (pm.response.code >= 400) pm.expect(pm.response.json()).to.have.property('error'); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { try { const data = pm.response.json(); if (data.token) { pm.environment.set('token', data.token); if (data.user?.role) pm.environment.set(data.user.role + 'Token', data.token); if (data.donation?._id) pm.environment.set('donationId', data.donation._id); if (data.request?._id) pm.environment.set('requestId', data.request._id); if (data.pickup?._id) pm.environment.set('pickupId', data.pickup._id); } if (pm.info.requestName === 'Register NGO' && data.user?._id) pm.environment.set('userId', data.user._id); if (data.items?.[0]?._id) { if (pm.info.requestName === 'Pending NGOs' && !pm.environment.get('userId')) pm.environment.set('userId', data.items[0]._id); if (pm.info.requestName === 'My pickups') { const match = data.items.find(p => p.request?._id === pm.environment.get('requestId')); pm.environment.set('pickupId', (match || data.items[0])._id); } if (pm.info.requestName === 'My requests') pm.environment.set('requestId', data.items[0]._id); if (pm.info.requestName === 'List notifications') pm.environment.set('notificationId', data.items[0]._id); if (['Admin reports list','My reports'].includes(pm.info.requestName)) pm.environment.set('reportId', data.items[0]._id); } } catch (_) {} }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Discover donations",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/donations?search=&category=&foodType=&sort=nearest&maxDistance=25&page=1&limit=6",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "donations"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "category",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "foodType",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "sort",
+                  "value": "nearest",
+                  "disabled": false
+                },
+                {
+                  "key": "maxDistance",
+                  "value": "25",
+                  "disabled": false
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": false
+                },
+                {
+                  "key": "limit",
+                  "value": "6",
+                  "disabled": false
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Request completed successfully', function () { pm.expect(pm.response.code).to.be.within(200,299); });",
+                  "pm.test('Error responses include a useful message', function () { if (pm.response.code >= 400) pm.expect(pm.response.json()).to.have.property('error'); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { try { const data = pm.response.json(); if (data.token) { pm.environment.set('token', data.token); if (data.user?.role) pm.environment.set(data.user.role + 'Token', data.token); if (data.donation?._id) pm.environment.set('donationId', data.donation._id); if (data.request?._id) pm.environment.set('requestId', data.request._id); if (data.pickup?._id) pm.environment.set('pickupId', data.pickup._id); } if (pm.info.requestName === 'Register NGO' && data.user?._id) pm.environment.set('userId', data.user._id); if (data.items?.[0]?._id) { if (pm.info.requestName === 'Pending NGOs' && !pm.environment.get('userId')) pm.environment.set('userId', data.items[0]._id); if (pm.info.requestName === 'My pickups') { const match = data.items.find(p => p.request?._id === pm.environment.get('requestId')); pm.environment.set('pickupId', (match || data.items[0])._id); } if (pm.info.requestName === 'My requests') pm.environment.set('requestId', data.items[0]._id); if (pm.info.requestName === 'List notifications') pm.environment.set('notificationId', data.items[0]._id); if (['Admin reports list','My reports'].includes(pm.info.requestName)) pm.environment.set('reportId', data.items[0]._id); } } catch (_) {} }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "My donations",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/donations/my-donations?page=1&limit=12",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "donations",
+                "my-donations"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": false
+                },
+                {
+                  "key": "limit",
+                  "value": "12",
+                  "disabled": false
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Request completed successfully', function () { pm.expect(pm.response.code).to.be.within(200,299); });",
+                  "pm.test('Error responses include a useful message', function () { if (pm.response.code >= 400) pm.expect(pm.response.json()).to.have.property('error'); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { try { const data = pm.response.json(); if (data.token) { pm.environment.set('token', data.token); if (data.user?.role) pm.environment.set(data.user.role + 'Token', data.token); if (data.donation?._id) pm.environment.set('donationId', data.donation._id); if (data.request?._id) pm.environment.set('requestId', data.request._id); if (data.pickup?._id) pm.environment.set('pickupId', data.pickup._id); } if (pm.info.requestName === 'Register NGO' && data.user?._id) pm.environment.set('userId', data.user._id); if (data.items?.[0]?._id) { if (pm.info.requestName === 'Pending NGOs' && !pm.environment.get('userId')) pm.environment.set('userId', data.items[0]._id); if (pm.info.requestName === 'My pickups') { const match = data.items.find(p => p.request?._id === pm.environment.get('requestId')); pm.environment.set('pickupId', (match || data.items[0])._id); } if (pm.info.requestName === 'My requests') pm.environment.set('requestId', data.items[0]._id); if (pm.info.requestName === 'List notifications') pm.environment.set('notificationId', data.items[0]._id); if (['Admin reports list','My reports'].includes(pm.info.requestName)) pm.environment.set('reportId', data.items[0]._id); } } catch (_) {} }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Recommended matches",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/donations/recommended?sort=nearest&maxDistance=25&page=1&limit=6",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "donations",
+                "recommended"
+              ],
+              "query": [
+                {
+                  "key": "sort",
+                  "value": "nearest",
+                  "disabled": false
+                },
+                {
+                  "key": "maxDistance",
+                  "value": "25",
+                  "disabled": false
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": false
+                },
+                {
+                  "key": "limit",
+                  "value": "6",
+                  "disabled": false
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Request completed successfully', function () { pm.expect(pm.response.code).to.be.within(200,299); });",
+                  "pm.test('Error responses include a useful message', function () { if (pm.response.code >= 400) pm.expect(pm.response.json()).to.have.property('error'); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { try { const data = pm.response.json(); if (data.token) { pm.environment.set('token', data.token); if (data.user?.role) pm.environment.set(data.user.role + 'Token', data.token); if (data.donation?._id) pm.environment.set('donationId', data.donation._id); if (data.request?._id) pm.environment.set('requestId', data.request._id); if (data.pickup?._id) pm.environment.set('pickupId', data.pickup._id); } if (pm.info.requestName === 'Register NGO' && data.user?._id) pm.environment.set('userId', data.user._id); if (data.items?.[0]?._id) { if (pm.info.requestName === 'Pending NGOs' && !pm.environment.get('userId')) pm.environment.set('userId', data.items[0]._id); if (pm.info.requestName === 'My pickups') { const match = data.items.find(p => p.request?._id === pm.environment.get('requestId')); pm.environment.set('pickupId', (match || data.items[0])._id); } if (pm.info.requestName === 'My requests') pm.environment.set('requestId', data.items[0]._id); if (pm.info.requestName === 'List notifications') pm.environment.set('notificationId', data.items[0]._id); if (['Admin reports list','My reports'].includes(pm.info.requestName)) pm.environment.set('reportId', data.items[0]._id); } } catch (_) {} }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Donation details",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/donations/{{donationId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "donations",
+                "{{donationId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Request completed successfully', function () { pm.expect(pm.response.code).to.be.within(200,299); });",
+                  "pm.test('Error responses include a useful message', function () { if (pm.response.code >= 400) pm.expect(pm.response.json()).to.have.property('error'); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { try { const data = pm.response.json(); if (data.token) { pm.environment.set('token', data.token); if (data.user?.role) pm.environment.set(data.user.role + 'Token', data.token); if (data.donation?._id) pm.environment.set('donationId', data.donation._id); if (data.request?._id) pm.environment.set('requestId', data.request._id); if (data.pickup?._id) pm.environment.set('pickupId', data.pickup._id); } if (pm.info.requestName === 'Register NGO' && data.user?._id) pm.environment.set('userId', data.user._id); if (data.items?.[0]?._id) { if (pm.info.requestName === 'Pending NGOs' && !pm.environment.get('userId')) pm.environment.set('userId', data.items[0]._id); if (pm.info.requestName === 'My pickups') { const match = data.items.find(p => p.request?._id === pm.environment.get('requestId')); pm.environment.set('pickupId', (match || data.items[0])._id); } if (pm.info.requestName === 'My requests') pm.environment.set('requestId', data.items[0]._id); if (pm.info.requestName === 'List notifications') pm.environment.set('notificationId', data.items[0]._id); if (['Admin reports list','My reports'].includes(pm.info.requestName)) pm.environment.set('reportId', data.items[0]._id); } } catch (_) {} }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Edit donation",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/donations/{{donationId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "donations",
+                "{{donationId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Updated food listing\",\n  \"description\": \"Updated details\",\n  \"deadline\": \"{{futureDeadline}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Request completed successfully', function () { pm.expect(pm.response.code).to.be.within(200,299); });",
+                  "pm.test('Error responses include a useful message', function () { if (pm.response.code >= 400) pm.expect(pm.response.json()).to.have.property('error'); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { try { const data = pm.response.json(); if (data.token) { pm.environment.set('token', data.token); if (data.user?.role) pm.environment.set(data.user.role + 'Token', data.token); if (data.donation?._id) pm.environment.set('donationId', data.donation._id); if (data.request?._id) pm.environment.set('requestId', data.request._id); if (data.pickup?._id) pm.environment.set('pickupId', data.pickup._id); } if (pm.info.requestName === 'Register NGO' && data.user?._id) pm.environment.set('userId', data.user._id); if (data.items?.[0]?._id) { if (pm.info.requestName === 'Pending NGOs' && !pm.environment.get('userId')) pm.environment.set('userId', data.items[0]._id); if (pm.info.requestName === 'My pickups') { const match = data.items.find(p => p.request?._id === pm.environment.get('requestId')); pm.environment.set('pickupId', (match || data.items[0])._id); } if (pm.info.requestName === 'My requests') pm.environment.set('requestId', data.items[0]._id); if (pm.info.requestName === 'List notifications') pm.environment.set('notificationId', data.items[0]._id); if (['Admin reports list','My reports'].includes(pm.info.requestName)) pm.environment.set('reportId', data.items[0]._id); } } catch (_) {} }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cancel donation",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/donations/{{donationId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "donations",
+                "{{donationId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Request completed successfully', function () { pm.expect(pm.response.code).to.be.within(200,299); });",
+                  "pm.test('Error responses include a useful message', function () { if (pm.response.code >= 400) pm.expect(pm.response.json()).to.have.property('error'); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { try { const data = pm.response.json(); if (data.token) { pm.environment.set('token', data.token); if (data.user?.role) pm.environment.set(data.user.role + 'Token', data.token); if (data.donation?._id) pm.environment.set('donationId', data.donation._id); if (data.request?._id) pm.environment.set('requestId', data.request._id); if (data.pickup?._id) pm.environment.set('pickupId', data.pickup._id); } if (pm.info.requestName === 'Register NGO' && data.user?._id) pm.environment.set('userId', data.user._id); if (data.items?.[0]?._id) { if (pm.info.requestName === 'Pending NGOs' && !pm.environment.get('userId')) pm.environment.set('userId', data.items[0]._id); if (pm.info.requestName === 'My pickups') { const match = data.items.find(p => p.request?._id === pm.environment.get('requestId')); pm.environment.set('pickupId', (match || data.items[0])._id); } if (pm.info.requestName === 'My requests') pm.environment.set('requestId', data.items[0]._id); if (pm.info.requestName === 'List notifications') pm.environment.set('notificationId', data.items[0]._id); if (['Admin reports list','My reports'].includes(pm.info.requestName)) pm.environment.set('reportId', data.items[0]._id); } } catch (_) {} }"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 - Donation Requests",
+      "item": [
+        {
+          "name": "Create request",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "requests"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"donationId\": \"{{donationId}}\",\n  \"requestedQuantity\": 10,\n  \"beneficiaries\": 20,\n  \"pickupDate\": \"{{futurePickup}}\",\n  \"pickupTime\": \"17:00\",\n  \"message\": \"We can collect and distribute today.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Request completed successfully', function () { pm.expect(pm.response.code).to.be.within(200,299); });",
+                  "pm.test('Error responses include a useful message', function () { if (pm.response.code >= 400) pm.expect(pm.response.json()).to.have.property('error'); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { try { const data = pm.response.json(); if (data.token) { pm.environment.set('token', data.token); if (data.user?.role) pm.environment.set(data.user.role + 'Token', data.token); if (data.donation?._id) pm.environment.set('donationId', data.donation._id); if (data.request?._id) pm.environment.set('requestId', data.request._id); if (data.pickup?._id) pm.environment.set('pickupId', data.pickup._id); } if (pm.info.requestName === 'Register NGO' && data.user?._id) pm.environment.set('userId', data.user._id); if (data.items?.[0]?._id) { if (pm.info.requestName === 'Pending NGOs' && !pm.environment.get('userId')) pm.environment.set('userId', data.items[0]._id); if (pm.info.requestName === 'My pickups') { const match = data.items.find(p => p.request?._id === pm.environment.get('requestId')); pm.environment.set('pickupId', (match || data.items[0])._id); } if (pm.info.requestName === 'My requests') pm.environment.set('requestId', data.items[0]._id); if (pm.info.requestName === 'List notifications') pm.environment.set('notificationId', data.items[0]._id); if (['Admin reports list','My reports'].includes(pm.info.requestName)) pm.environment.set('reportId', data.items[0]._id); } } catch (_) {} }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "My requests",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/requests/my-requests?page=1&limit=12",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "requests",
+                "my-requests"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": false
+                },
+                {
+                  "key": "limit",
+                  "value": "12",
+                  "disabled": false
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Request completed successfully', function () { pm.expect(pm.response.code).to.be.within(200,299); });",
+                  "pm.test('Error responses include a useful message', function () { if (pm.response.code >= 400) pm.expect(pm.response.json()).to.have.property('error'); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { try { const data = pm.response.json(); if (data.token) { pm.environment.set('token', data.token); if (data.user?.role) pm.environment.set(data.user.role + 'Token', data.token); if (data.donation?._id) pm.environment.set('donationId', data.donation._id); if (data.request?._id) pm.environment.set('requestId', data.request._id); if (data.pickup?._id) pm.environment.set('pickupId', data.pickup._id); } if (pm.info.requestName === 'Register NGO' && data.user?._id) pm.environment.set('userId', data.user._id); if (data.items?.[0]?._id) { if (pm.info.requestName === 'Pending NGOs' && !pm.environment.get('userId')) pm.environment.set('userId', data.items[0]._id); if (pm.info.requestName === 'My pickups') { const match = data.items.find(p => p.request?._id === pm.environment.get('requestId')); pm.environment.set('pickupId', (match || data.items[0])._id); } if (pm.info.requestName === 'My requests') pm.environment.set('requestId', data.items[0]._id); if (pm.info.requestName === 'List notifications') pm.environment.set('notificationId', data.items[0]._id); if (['Admin reports list','My reports'].includes(pm.info.requestName)) pm.environment.set('reportId', data.items[0]._id); } } catch (_) {} }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Donor incoming requests",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/requests/incoming",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "requests",
+                "incoming"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Request completed successfully', function () { pm.expect(pm.response.code).to.be.within(200,299); });",
+                  "pm.test('Error responses include a useful message', function () { if (pm.response.code >= 400) pm.expect(pm.response.json()).to.have.property('error'); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { try { const data = pm.response.json(); if (data.token) { pm.environment.set('token', data.token); if (data.user?.role) pm.environment.set(data.user.role + 'Token', data.token); if (data.donation?._id) pm.environment.set('donationId', data.donation._id); if (data.request?._id) pm.environment.set('requestId', data.request._id); if (data.pickup?._id) pm.environment.set('pickupId', data.pickup._id); } if (pm.info.requestName === 'Register NGO' && data.user?._id) pm.environment.set('userId', data.user._id); if (data.items?.[0]?._id) { if (pm.info.requestName === 'Pending NGOs' && !pm.environment.get('userId')) pm.environment.set('userId', data.items[0]._id); if (pm.info.requestName === 'My pickups') { const match = data.items.find(p => p.request?._id === pm.environment.get('requestId')); pm.environment.set('pickupId', (match || data.items[0])._id); } if (pm.info.requestName === 'My requests') pm.environment.set('requestId', data.items[0]._id); if (pm.info.requestName === 'List notifications') pm.environment.set('notificationId', data.items[0]._id); if (['Admin reports list','My reports'].includes(pm.info.requestName)) pm.environment.set('reportId', data.items[0]._id); } } catch (_) {} }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Approve request",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/requests/{{requestId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "requests",
+                "{{requestId}}",
+                "approve"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Request completed successfully', function () { pm.expect(pm.response.code).to.be.within(200,299); });",
+                  "pm.test('Error responses include a useful message', function () { if (pm.response.code >= 400) pm.expect(pm.response.json()).to.have.property('error'); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { try { const data = pm.response.json(); if (data.token) { pm.environment.set('token', data.token); if (data.user?.role) pm.environment.set(data.user.role + 'Token', data.token); if (data.donation?._id) pm.environment.set('donationId', data.donation._id); if (data.request?._id) pm.environment.set('requestId', data.request._id); if (data.pickup?._id) pm.environment.set('pickupId', data.pickup._id); } if (pm.info.requestName === 'Register NGO' && data.user?._id) pm.environment.set('userId', data.user._id); if (data.items?.[0]?._id) { if (pm.info.requestName === 'Pending NGOs' && !pm.environment.get('userId')) pm.environment.set('userId', data.items[0]._id); if (pm.info.requestName === 'My pickups') { const match = data.items.find(p => p.request?._id === pm.environment.get('requestId')); pm.environment.set('pickupId', (match || data.items[0])._id); } if (pm.info.requestName === 'My requests') pm.environment.set('requestId', data.items[0]._id); if (pm.info.requestName === 'List notifications') pm.environment.set('notificationId', data.items[0]._id); if (['Admin reports list','My reports'].includes(pm.info.requestName)) pm.environment.set('reportId', data.items[0]._id); } } catch (_) {} }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject request",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/requests/{{requestId}}/reject",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "requests",
+                "{{requestId}}",
+                "reject"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Request completed successfully', function () { pm.expect(pm.response.code).to.be.within(200,299); });",
+                  "pm.test('Error responses include a useful message', function () { if (pm.response.code >= 400) pm.expect(pm.response.json()).to.have.property('error'); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { try { const data = pm.response.json(); if (data.token) { pm.environment.set('token', data.token); if (data.user?.role) pm.environment.set(data.user.role + 'Token', data.token); if (data.donation?._id) pm.environment.set('donationId', data.donation._id); if (data.request?._id) pm.environment.set('requestId', data.request._id); if (data.pickup?._id) pm.environment.set('pickupId', data.pickup._id); } if (pm.info.requestName === 'Register NGO' && data.user?._id) pm.environment.set('userId', data.user._id); if (data.items?.[0]?._id) { if (pm.info.requestName === 'Pending NGOs' && !pm.environment.get('userId')) pm.environment.set('userId', data.items[0]._id); if (pm.info.requestName === 'My pickups') { const match = data.items.find(p => p.request?._id === pm.environment.get('requestId')); pm.environment.set('pickupId', (match || data.items[0])._id); } if (pm.info.requestName === 'My requests') pm.environment.set('requestId', data.items[0]._id); if (pm.info.requestName === 'List notifications') pm.environment.set('notificationId', data.items[0]._id); if (['Admin reports list','My reports'].includes(pm.info.requestName)) pm.environment.set('reportId', data.items[0]._id); } } catch (_) {} }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cancel pending request",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/requests/{{requestId}}/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "requests",
+                "{{requestId}}",
+                "cancel"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Request completed successfully', function () { pm.expect(pm.response.code).to.be.within(200,299); });",
+                  "pm.test('Error responses include a useful message', function () { if (pm.response.code >= 400) pm.expect(pm.response.json()).to.have.property('error'); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { try { const data = pm.response.json(); if (data.token) { pm.environment.set('token', data.token); if (data.user?.role) pm.environment.set(data.user.role + 'Token', data.token); if (data.donation?._id) pm.environment.set('donationId', data.donation._id); if (data.request?._id) pm.environment.set('requestId', data.request._id); if (data.pickup?._id) pm.environment.set('pickupId', data.pickup._id); } if (pm.info.requestName === 'Register NGO' && data.user?._id) pm.environment.set('userId', data.user._id); if (data.items?.[0]?._id) { if (pm.info.requestName === 'Pending NGOs' && !pm.environment.get('userId')) pm.environment.set('userId', data.items[0]._id); if (pm.info.requestName === 'My pickups') { const match = data.items.find(p => p.request?._id === pm.environment.get('requestId')); pm.environment.set('pickupId', (match || data.items[0])._id); } if (pm.info.requestName === 'My requests') pm.environment.set('requestId', data.items[0]._id); if (pm.info.requestName === 'List notifications') pm.environment.set('notificationId', data.items[0]._id); if (['Admin reports list','My reports'].includes(pm.info.requestName)) pm.environment.set('reportId', data.items[0]._id); } } catch (_) {} }"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 - Pickup Management",
+      "item": [
+        {
+          "name": "My pickups",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/pickups/my-pickups",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "pickups",
+                "my-pickups"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Request completed successfully', function () { pm.expect(pm.response.code).to.be.within(200,299); });",
+                  "pm.test('Error responses include a useful message', function () { if (pm.response.code >= 400) pm.expect(pm.response.json()).to.have.property('error'); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { try { const data = pm.response.json(); if (data.token) { pm.environment.set('token', data.token); if (data.user?.role) pm.environment.set(data.user.role + 'Token', data.token); if (data.donation?._id) pm.environment.set('donationId', data.donation._id); if (data.request?._id) pm.environment.set('requestId', data.request._id); if (data.pickup?._id) pm.environment.set('pickupId', data.pickup._id); } if (pm.info.requestName === 'Register NGO' && data.user?._id) pm.environment.set('userId', data.user._id); if (data.items?.[0]?._id) { if (pm.info.requestName === 'Pending NGOs' && !pm.environment.get('userId')) pm.environment.set('userId', data.items[0]._id); if (pm.info.requestName === 'My pickups') { const match = data.items.find(p => p.request?._id === pm.environment.get('requestId')); pm.environment.set('pickupId', (match || data.items[0])._id); } if (pm.info.requestName === 'My requests') pm.environment.set('requestId', data.items[0]._id); if (pm.info.requestName === 'List notifications') pm.environment.set('notificationId', data.items[0]._id); if (['Admin reports list','My reports'].includes(pm.info.requestName)) pm.environment.set('reportId', data.items[0]._id); } } catch (_) {} }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Schedule pickup",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/pickups/{{pickupId}}/schedule",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "pickups",
+                "{{pickupId}}",
+                "schedule"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"scheduledDate\": \"{{futurePickup}}\",\n  \"scheduledTime\": \"17:00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Request completed successfully', function () { pm.expect(pm.response.code).to.be.within(200,299); });",
+                  "pm.test('Error responses include a useful message', function () { if (pm.response.code >= 400) pm.expect(pm.response.json()).to.have.property('error'); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { try { const data = pm.response.json(); if (data.token) { pm.environment.set('token', data.token); if (data.user?.role) pm.environment.set(data.user.role + 'Token', data.token); if (data.donation?._id) pm.environment.set('donationId', data.donation._id); if (data.request?._id) pm.environment.set('requestId', data.request._id); if (data.pickup?._id) pm.environment.set('pickupId', data.pickup._id); } if (pm.info.requestName === 'Register NGO' && data.user?._id) pm.environment.set('userId', data.user._id); if (data.items?.[0]?._id) { if (pm.info.requestName === 'Pending NGOs' && !pm.environment.get('userId')) pm.environment.set('userId', data.items[0]._id); if (pm.info.requestName === 'My pickups') { const match = data.items.find(p => p.request?._id === pm.environment.get('requestId')); pm.environment.set('pickupId', (match || data.items[0])._id); } if (pm.info.requestName === 'My requests') pm.environment.set('requestId', data.items[0]._id); if (pm.info.requestName === 'List notifications') pm.environment.set('notificationId', data.items[0]._id); if (['Admin reports list','My reports'].includes(pm.info.requestName)) pm.environment.set('reportId', data.items[0]._id); } } catch (_) {} }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Confirm collection",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/pickups/{{pickupId}}/confirm-collection",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "pickups",
+                "{{pickupId}}",
+                "confirm-collection"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"collectedQuantity\": 10\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Request completed successfully', function () { pm.expect(pm.response.code).to.be.within(200,299); });",
+                  "pm.test('Error responses include a useful message', function () { if (pm.response.code >= 400) pm.expect(pm.response.json()).to.have.property('error'); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { try { const data = pm.response.json(); if (data.token) { pm.environment.set('token', data.token); if (data.user?.role) pm.environment.set(data.user.role + 'Token', data.token); if (data.donation?._id) pm.environment.set('donationId', data.donation._id); if (data.request?._id) pm.environment.set('requestId', data.request._id); if (data.pickup?._id) pm.environment.set('pickupId', data.pickup._id); } if (pm.info.requestName === 'Register NGO' && data.user?._id) pm.environment.set('userId', data.user._id); if (data.items?.[0]?._id) { if (pm.info.requestName === 'Pending NGOs' && !pm.environment.get('userId')) pm.environment.set('userId', data.items[0]._id); if (pm.info.requestName === 'My pickups') { const match = data.items.find(p => p.request?._id === pm.environment.get('requestId')); pm.environment.set('pickupId', (match || data.items[0])._id); } if (pm.info.requestName === 'My requests') pm.environment.set('requestId', data.items[0]._id); if (pm.info.requestName === 'List notifications') pm.environment.set('notificationId', data.items[0]._id); if (['Admin reports list','My reports'].includes(pm.info.requestName)) pm.environment.set('reportId', data.items[0]._id); } } catch (_) {} }"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06 - Notifications",
+      "item": [
+        {
+          "name": "List notifications",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/notifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "notifications"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Request completed successfully', function () { pm.expect(pm.response.code).to.be.within(200,299); });",
+                  "pm.test('Error responses include a useful message', function () { if (pm.response.code >= 400) pm.expect(pm.response.json()).to.have.property('error'); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { try { const data = pm.response.json(); if (data.token) { pm.environment.set('token', data.token); if (data.user?.role) pm.environment.set(data.user.role + 'Token', data.token); if (data.donation?._id) pm.environment.set('donationId', data.donation._id); if (data.request?._id) pm.environment.set('requestId', data.request._id); if (data.pickup?._id) pm.environment.set('pickupId', data.pickup._id); } if (pm.info.requestName === 'Register NGO' && data.user?._id) pm.environment.set('userId', data.user._id); if (data.items?.[0]?._id) { if (pm.info.requestName === 'Pending NGOs' && !pm.environment.get('userId')) pm.environment.set('userId', data.items[0]._id); if (pm.info.requestName === 'My pickups') { const match = data.items.find(p => p.request?._id === pm.environment.get('requestId')); pm.environment.set('pickupId', (match || data.items[0])._id); } if (pm.info.requestName === 'My requests') pm.environment.set('requestId', data.items[0]._id); if (pm.info.requestName === 'List notifications') pm.environment.set('notificationId', data.items[0]._id); if (['Admin reports list','My reports'].includes(pm.info.requestName)) pm.environment.set('reportId', data.items[0]._id); } } catch (_) {} }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mark notification read",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/notifications/{{notificationId}}/read",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "notifications",
+                "{{notificationId}}",
+                "read"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Request completed successfully', function () { pm.expect(pm.response.code).to.be.within(200,299); });",
+                  "pm.test('Error responses include a useful message', function () { if (pm.response.code >= 400) pm.expect(pm.response.json()).to.have.property('error'); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { try { const data = pm.response.json(); if (data.token) { pm.environment.set('token', data.token); if (data.user?.role) pm.environment.set(data.user.role + 'Token', data.token); if (data.donation?._id) pm.environment.set('donationId', data.donation._id); if (data.request?._id) pm.environment.set('requestId', data.request._id); if (data.pickup?._id) pm.environment.set('pickupId', data.pickup._id); } if (pm.info.requestName === 'Register NGO' && data.user?._id) pm.environment.set('userId', data.user._id); if (data.items?.[0]?._id) { if (pm.info.requestName === 'Pending NGOs' && !pm.environment.get('userId')) pm.environment.set('userId', data.items[0]._id); if (pm.info.requestName === 'My pickups') { const match = data.items.find(p => p.request?._id === pm.environment.get('requestId')); pm.environment.set('pickupId', (match || data.items[0])._id); } if (pm.info.requestName === 'My requests') pm.environment.set('requestId', data.items[0]._id); if (pm.info.requestName === 'List notifications') pm.environment.set('notificationId', data.items[0]._id); if (['Admin reports list','My reports'].includes(pm.info.requestName)) pm.environment.set('reportId', data.items[0]._id); } } catch (_) {} }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mark all read",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/notifications/read-all",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "notifications",
+                "read-all"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Request completed successfully', function () { pm.expect(pm.response.code).to.be.within(200,299); });",
+                  "pm.test('Error responses include a useful message', function () { if (pm.response.code >= 400) pm.expect(pm.response.json()).to.have.property('error'); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { try { const data = pm.response.json(); if (data.token) { pm.environment.set('token', data.token); if (data.user?.role) pm.environment.set(data.user.role + 'Token', data.token); if (data.donation?._id) pm.environment.set('donationId', data.donation._id); if (data.request?._id) pm.environment.set('requestId', data.request._id); if (data.pickup?._id) pm.environment.set('pickupId', data.pickup._id); } if (pm.info.requestName === 'Register NGO' && data.user?._id) pm.environment.set('userId', data.user._id); if (data.items?.[0]?._id) { if (pm.info.requestName === 'Pending NGOs' && !pm.environment.get('userId')) pm.environment.set('userId', data.items[0]._id); if (pm.info.requestName === 'My pickups') { const match = data.items.find(p => p.request?._id === pm.environment.get('requestId')); pm.environment.set('pickupId', (match || data.items[0])._id); } if (pm.info.requestName === 'My requests') pm.environment.set('requestId', data.items[0]._id); if (pm.info.requestName === 'List notifications') pm.environment.set('notificationId', data.items[0]._id); if (['Admin reports list','My reports'].includes(pm.info.requestName)) pm.environment.set('reportId', data.items[0]._id); } } catch (_) {} }"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "07 - Analytics",
+      "item": [
+        {
+          "name": "Donor analytics",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/analytics/donor",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "analytics",
+                "donor"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Request completed successfully', function () { pm.expect(pm.response.code).to.be.within(200,299); });",
+                  "pm.test('Error responses include a useful message', function () { if (pm.response.code >= 400) pm.expect(pm.response.json()).to.have.property('error'); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { try { const data = pm.response.json(); if (data.token) { pm.environment.set('token', data.token); if (data.user?.role) pm.environment.set(data.user.role + 'Token', data.token); if (data.donation?._id) pm.environment.set('donationId', data.donation._id); if (data.request?._id) pm.environment.set('requestId', data.request._id); if (data.pickup?._id) pm.environment.set('pickupId', data.pickup._id); } if (pm.info.requestName === 'Register NGO' && data.user?._id) pm.environment.set('userId', data.user._id); if (data.items?.[0]?._id) { if (pm.info.requestName === 'Pending NGOs' && !pm.environment.get('userId')) pm.environment.set('userId', data.items[0]._id); if (pm.info.requestName === 'My pickups') { const match = data.items.find(p => p.request?._id === pm.environment.get('requestId')); pm.environment.set('pickupId', (match || data.items[0])._id); } if (pm.info.requestName === 'My requests') pm.environment.set('requestId', data.items[0]._id); if (pm.info.requestName === 'List notifications') pm.environment.set('notificationId', data.items[0]._id); if (['Admin reports list','My reports'].includes(pm.info.requestName)) pm.environment.set('reportId', data.items[0]._id); } } catch (_) {} }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "NGO analytics",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/analytics/ngo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "analytics",
+                "ngo"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Request completed successfully', function () { pm.expect(pm.response.code).to.be.within(200,299); });",
+                  "pm.test('Error responses include a useful message', function () { if (pm.response.code >= 400) pm.expect(pm.response.json()).to.have.property('error'); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { try { const data = pm.response.json(); if (data.token) { pm.environment.set('token', data.token); if (data.user?.role) pm.environment.set(data.user.role + 'Token', data.token); if (data.donation?._id) pm.environment.set('donationId', data.donation._id); if (data.request?._id) pm.environment.set('requestId', data.request._id); if (data.pickup?._id) pm.environment.set('pickupId', data.pickup._id); } if (pm.info.requestName === 'Register NGO' && data.user?._id) pm.environment.set('userId', data.user._id); if (data.items?.[0]?._id) { if (pm.info.requestName === 'Pending NGOs' && !pm.environment.get('userId')) pm.environment.set('userId', data.items[0]._id); if (pm.info.requestName === 'My pickups') { const match = data.items.find(p => p.request?._id === pm.environment.get('requestId')); pm.environment.set('pickupId', (match || data.items[0])._id); } if (pm.info.requestName === 'My requests') pm.environment.set('requestId', data.items[0]._id); if (pm.info.requestName === 'List notifications') pm.environment.set('notificationId', data.items[0]._id); if (['Admin reports list','My reports'].includes(pm.info.requestName)) pm.environment.set('reportId', data.items[0]._id); } } catch (_) {} }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin analytics",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/analytics/admin",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "analytics",
+                "admin"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Request completed successfully', function () { pm.expect(pm.response.code).to.be.within(200,299); });",
+                  "pm.test('Error responses include a useful message', function () { if (pm.response.code >= 400) pm.expect(pm.response.json()).to.have.property('error'); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { try { const data = pm.response.json(); if (data.token) { pm.environment.set('token', data.token); if (data.user?.role) pm.environment.set(data.user.role + 'Token', data.token); if (data.donation?._id) pm.environment.set('donationId', data.donation._id); if (data.request?._id) pm.environment.set('requestId', data.request._id); if (data.pickup?._id) pm.environment.set('pickupId', data.pickup._id); } if (pm.info.requestName === 'Register NGO' && data.user?._id) pm.environment.set('userId', data.user._id); if (data.items?.[0]?._id) { if (pm.info.requestName === 'Pending NGOs' && !pm.environment.get('userId')) pm.environment.set('userId', data.items[0]._id); if (pm.info.requestName === 'My pickups') { const match = data.items.find(p => p.request?._id === pm.environment.get('requestId')); pm.environment.set('pickupId', (match || data.items[0])._id); } if (pm.info.requestName === 'My requests') pm.environment.set('requestId', data.items[0]._id); if (pm.info.requestName === 'List notifications') pm.environment.set('notificationId', data.items[0]._id); if (['Admin reports list','My reports'].includes(pm.info.requestName)) pm.environment.set('reportId', data.items[0]._id); } } catch (_) {} }"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "08 - Admin",
+      "item": [
+        {
+          "name": "List users",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users?role=&search=",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "users"
+              ],
+              "query": [
+                {
+                  "key": "role",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Request completed successfully', function () { pm.expect(pm.response.code).to.be.within(200,299); });",
+                  "pm.test('Error responses include a useful message', function () { if (pm.response.code >= 400) pm.expect(pm.response.json()).to.have.property('error'); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { try { const data = pm.response.json(); if (data.token) { pm.environment.set('token', data.token); if (data.user?.role) pm.environment.set(data.user.role + 'Token', data.token); if (data.donation?._id) pm.environment.set('donationId', data.donation._id); if (data.request?._id) pm.environment.set('requestId', data.request._id); if (data.pickup?._id) pm.environment.set('pickupId', data.pickup._id); } if (pm.info.requestName === 'Register NGO' && data.user?._id) pm.environment.set('userId', data.user._id); if (data.items?.[0]?._id) { if (pm.info.requestName === 'Pending NGOs' && !pm.environment.get('userId')) pm.environment.set('userId', data.items[0]._id); if (pm.info.requestName === 'My pickups') { const match = data.items.find(p => p.request?._id === pm.environment.get('requestId')); pm.environment.set('pickupId', (match || data.items[0])._id); } if (pm.info.requestName === 'My requests') pm.environment.set('requestId', data.items[0]._id); if (pm.info.requestName === 'List notifications') pm.environment.set('notificationId', data.items[0]._id); if (['Admin reports list','My reports'].includes(pm.info.requestName)) pm.environment.set('reportId', data.items[0]._id); } } catch (_) {} }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update user active status",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users/{{userId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "users",
+                "{{userId}}",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Request completed successfully', function () { pm.expect(pm.response.code).to.be.within(200,299); });",
+                  "pm.test('Error responses include a useful message', function () { if (pm.response.code >= 400) pm.expect(pm.response.json()).to.have.property('error'); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { try { const data = pm.response.json(); if (data.token) { pm.environment.set('token', data.token); if (data.user?.role) pm.environment.set(data.user.role + 'Token', data.token); if (data.donation?._id) pm.environment.set('donationId', data.donation._id); if (data.request?._id) pm.environment.set('requestId', data.request._id); if (data.pickup?._id) pm.environment.set('pickupId', data.pickup._id); } if (pm.info.requestName === 'Register NGO' && data.user?._id) pm.environment.set('userId', data.user._id); if (data.items?.[0]?._id) { if (pm.info.requestName === 'Pending NGOs' && !pm.environment.get('userId')) pm.environment.set('userId', data.items[0]._id); if (pm.info.requestName === 'My pickups') { const match = data.items.find(p => p.request?._id === pm.environment.get('requestId')); pm.environment.set('pickupId', (match || data.items[0])._id); } if (pm.info.requestName === 'My requests') pm.environment.set('requestId', data.items[0]._id); if (pm.info.requestName === 'List notifications') pm.environment.set('notificationId', data.items[0]._id); if (['Admin reports list','My reports'].includes(pm.info.requestName)) pm.environment.set('reportId', data.items[0]._id); } } catch (_) {} }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pending NGOs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/ngos/pending",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "ngos",
+                "pending"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Request completed successfully', function () { pm.expect(pm.response.code).to.be.within(200,299); });",
+                  "pm.test('Error responses include a useful message', function () { if (pm.response.code >= 400) pm.expect(pm.response.json()).to.have.property('error'); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { try { const data = pm.response.json(); if (data.token) { pm.environment.set('token', data.token); if (data.user?.role) pm.environment.set(data.user.role + 'Token', data.token); if (data.donation?._id) pm.environment.set('donationId', data.donation._id); if (data.request?._id) pm.environment.set('requestId', data.request._id); if (data.pickup?._id) pm.environment.set('pickupId', data.pickup._id); } if (pm.info.requestName === 'Register NGO' && data.user?._id) pm.environment.set('userId', data.user._id); if (data.items?.[0]?._id) { if (pm.info.requestName === 'Pending NGOs' && !pm.environment.get('userId')) pm.environment.set('userId', data.items[0]._id); if (pm.info.requestName === 'My pickups') { const match = data.items.find(p => p.request?._id === pm.environment.get('requestId')); pm.environment.set('pickupId', (match || data.items[0])._id); } if (pm.info.requestName === 'My requests') pm.environment.set('requestId', data.items[0]._id); if (pm.info.requestName === 'List notifications') pm.environment.set('notificationId', data.items[0]._id); if (['Admin reports list','My reports'].includes(pm.info.requestName)) pm.environment.set('reportId', data.items[0]._id); } } catch (_) {} }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify NGO",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/ngos/{{userId}}/verify",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "ngos",
+                "{{userId}}",
+                "verify"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Request completed successfully', function () { pm.expect(pm.response.code).to.be.within(200,299); });",
+                  "pm.test('Error responses include a useful message', function () { if (pm.response.code >= 400) pm.expect(pm.response.json()).to.have.property('error'); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { try { const data = pm.response.json(); if (data.token) { pm.environment.set('token', data.token); if (data.user?.role) pm.environment.set(data.user.role + 'Token', data.token); if (data.donation?._id) pm.environment.set('donationId', data.donation._id); if (data.request?._id) pm.environment.set('requestId', data.request._id); if (data.pickup?._id) pm.environment.set('pickupId', data.pickup._id); } if (pm.info.requestName === 'Register NGO' && data.user?._id) pm.environment.set('userId', data.user._id); if (data.items?.[0]?._id) { if (pm.info.requestName === 'Pending NGOs' && !pm.environment.get('userId')) pm.environment.set('userId', data.items[0]._id); if (pm.info.requestName === 'My pickups') { const match = data.items.find(p => p.request?._id === pm.environment.get('requestId')); pm.environment.set('pickupId', (match || data.items[0])._id); } if (pm.info.requestName === 'My requests') pm.environment.set('requestId', data.items[0]._id); if (pm.info.requestName === 'List notifications') pm.environment.set('notificationId', data.items[0]._id); if (['Admin reports list','My reports'].includes(pm.info.requestName)) pm.environment.set('reportId', data.items[0]._id); } } catch (_) {} }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject NGO",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/ngos/{{userId}}/reject",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "ngos",
+                "{{userId}}",
+                "reject"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Please provide current registration documents.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Request completed successfully', function () { pm.expect(pm.response.code).to.be.within(200,299); });",
+                  "pm.test('Error responses include a useful message', function () { if (pm.response.code >= 400) pm.expect(pm.response.json()).to.have.property('error'); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { try { const data = pm.response.json(); if (data.token) { pm.environment.set('token', data.token); if (data.user?.role) pm.environment.set(data.user.role + 'Token', data.token); if (data.donation?._id) pm.environment.set('donationId', data.donation._id); if (data.request?._id) pm.environment.set('requestId', data.request._id); if (data.pickup?._id) pm.environment.set('pickupId', data.pickup._id); } if (pm.info.requestName === 'Register NGO' && data.user?._id) pm.environment.set('userId', data.user._id); if (data.items?.[0]?._id) { if (pm.info.requestName === 'Pending NGOs' && !pm.environment.get('userId')) pm.environment.set('userId', data.items[0]._id); if (pm.info.requestName === 'My pickups') { const match = data.items.find(p => p.request?._id === pm.environment.get('requestId')); pm.environment.set('pickupId', (match || data.items[0])._id); } if (pm.info.requestName === 'My requests') pm.environment.set('requestId', data.items[0]._id); if (pm.info.requestName === 'List notifications') pm.environment.set('notificationId', data.items[0]._id); if (['Admin reports list','My reports'].includes(pm.info.requestName)) pm.environment.set('reportId', data.items[0]._id); } } catch (_) {} }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "All donations",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/donations?status=",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "donations"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Request completed successfully', function () { pm.expect(pm.response.code).to.be.within(200,299); });",
+                  "pm.test('Error responses include a useful message', function () { if (pm.response.code >= 400) pm.expect(pm.response.json()).to.have.property('error'); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { try { const data = pm.response.json(); if (data.token) { pm.environment.set('token', data.token); if (data.user?.role) pm.environment.set(data.user.role + 'Token', data.token); if (data.donation?._id) pm.environment.set('donationId', data.donation._id); if (data.request?._id) pm.environment.set('requestId', data.request._id); if (data.pickup?._id) pm.environment.set('pickupId', data.pickup._id); } if (pm.info.requestName === 'Register NGO' && data.user?._id) pm.environment.set('userId', data.user._id); if (data.items?.[0]?._id) { if (pm.info.requestName === 'Pending NGOs' && !pm.environment.get('userId')) pm.environment.set('userId', data.items[0]._id); if (pm.info.requestName === 'My pickups') { const match = data.items.find(p => p.request?._id === pm.environment.get('requestId')); pm.environment.set('pickupId', (match || data.items[0])._id); } if (pm.info.requestName === 'My requests') pm.environment.set('requestId', data.items[0]._id); if (pm.info.requestName === 'List notifications') pm.environment.set('notificationId', data.items[0]._id); if (['Admin reports list','My reports'].includes(pm.info.requestName)) pm.environment.set('reportId', data.items[0]._id); } } catch (_) {} }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "All requests",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "requests"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Request completed successfully', function () { pm.expect(pm.response.code).to.be.within(200,299); });",
+                  "pm.test('Error responses include a useful message', function () { if (pm.response.code >= 400) pm.expect(pm.response.json()).to.have.property('error'); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { try { const data = pm.response.json(); if (data.token) { pm.environment.set('token', data.token); if (data.user?.role) pm.environment.set(data.user.role + 'Token', data.token); if (data.donation?._id) pm.environment.set('donationId', data.donation._id); if (data.request?._id) pm.environment.set('requestId', data.request._id); if (data.pickup?._id) pm.environment.set('pickupId', data.pickup._id); } if (pm.info.requestName === 'Register NGO' && data.user?._id) pm.environment.set('userId', data.user._id); if (data.items?.[0]?._id) { if (pm.info.requestName === 'Pending NGOs' && !pm.environment.get('userId')) pm.environment.set('userId', data.items[0]._id); if (pm.info.requestName === 'My pickups') { const match = data.items.find(p => p.request?._id === pm.environment.get('requestId')); pm.environment.set('pickupId', (match || data.items[0])._id); } if (pm.info.requestName === 'My requests') pm.environment.set('requestId', data.items[0]._id); if (pm.info.requestName === 'List notifications') pm.environment.set('notificationId', data.items[0]._id); if (['Admin reports list','My reports'].includes(pm.info.requestName)) pm.environment.set('reportId', data.items[0]._id); } } catch (_) {} }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin reports list",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/reports",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "reports"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Request completed successfully', function () { pm.expect(pm.response.code).to.be.within(200,299); });",
+                  "pm.test('Error responses include a useful message', function () { if (pm.response.code >= 400) pm.expect(pm.response.json()).to.have.property('error'); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { try { const data = pm.response.json(); if (data.token) { pm.environment.set('token', data.token); if (data.user?.role) pm.environment.set(data.user.role + 'Token', data.token); if (data.donation?._id) pm.environment.set('donationId', data.donation._id); if (data.request?._id) pm.environment.set('requestId', data.request._id); if (data.pickup?._id) pm.environment.set('pickupId', data.pickup._id); } if (pm.info.requestName === 'Register NGO' && data.user?._id) pm.environment.set('userId', data.user._id); if (data.items?.[0]?._id) { if (pm.info.requestName === 'Pending NGOs' && !pm.environment.get('userId')) pm.environment.set('userId', data.items[0]._id); if (pm.info.requestName === 'My pickups') { const match = data.items.find(p => p.request?._id === pm.environment.get('requestId')); pm.environment.set('pickupId', (match || data.items[0])._id); } if (pm.info.requestName === 'My requests') pm.environment.set('requestId', data.items[0]._id); if (pm.info.requestName === 'List notifications') pm.environment.set('notificationId', data.items[0]._id); if (['Admin reports list','My reports'].includes(pm.info.requestName)) pm.environment.set('reportId', data.items[0]._id); } } catch (_) {} }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "All pickups",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/pickups?status=",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "pickups"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Request completed successfully', function () { pm.expect(pm.response.code).to.be.within(200,299); });",
+                  "pm.test('Error responses include a useful message', function () { if (pm.response.code >= 400) pm.expect(pm.response.json()).to.have.property('error'); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { try { const data = pm.response.json(); if (data.token) { pm.environment.set('token', data.token); if (data.user?.role) pm.environment.set(data.user.role + 'Token', data.token); if (data.donation?._id) pm.environment.set('donationId', data.donation._id); if (data.request?._id) pm.environment.set('requestId', data.request._id); if (data.pickup?._id) pm.environment.set('pickupId', data.pickup._id); } if (pm.info.requestName === 'Register NGO' && data.user?._id) pm.environment.set('userId', data.user._id); if (data.items?.[0]?._id) { if (pm.info.requestName === 'Pending NGOs' && !pm.environment.get('userId')) pm.environment.set('userId', data.items[0]._id); if (pm.info.requestName === 'My pickups') { const match = data.items.find(p => p.request?._id === pm.environment.get('requestId')); pm.environment.set('pickupId', (match || data.items[0])._id); } if (pm.info.requestName === 'My requests') pm.environment.set('requestId', data.items[0]._id); if (pm.info.requestName === 'List notifications') pm.environment.set('notificationId', data.items[0]._id); if (['Admin reports list','My reports'].includes(pm.info.requestName)) pm.environment.set('reportId', data.items[0]._id); } } catch (_) {} }"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "09 - Reports",
+      "item": [
+        {
+          "name": "Export role-scoped Excel impact report",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/reports/export",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reports",
+                "export"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Request completed successfully', function () { pm.expect(pm.response.code).to.be.within(200,299); });",
+                  "pm.test('Error responses include a useful message', function () { if (pm.response.code >= 400) pm.expect(pm.response.json()).to.have.property('error'); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { try { const data = pm.response.json(); if (data.token) { pm.environment.set('token', data.token); if (data.user?.role) pm.environment.set(data.user.role + 'Token', data.token); if (data.donation?._id) pm.environment.set('donationId', data.donation._id); if (data.request?._id) pm.environment.set('requestId', data.request._id); if (data.pickup?._id) pm.environment.set('pickupId', data.pickup._id); } if (pm.info.requestName === 'Register NGO' && data.user?._id) pm.environment.set('userId', data.user._id); if (data.items?.[0]?._id) { if (pm.info.requestName === 'Pending NGOs' && !pm.environment.get('userId')) pm.environment.set('userId', data.items[0]._id); if (pm.info.requestName === 'My pickups') { const match = data.items.find(p => p.request?._id === pm.environment.get('requestId')); pm.environment.set('pickupId', (match || data.items[0])._id); } if (pm.info.requestName === 'My requests') pm.environment.set('requestId', data.items[0]._id); if (pm.info.requestName === 'List notifications') pm.environment.set('notificationId', data.items[0]._id); if (['Admin reports list','My reports'].includes(pm.info.requestName)) pm.environment.set('reportId', data.items[0]._id); } } catch (_) {} }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create feedback",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/reports",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reports"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"feedback\",\n  \"subject\": \"Pickup experience suggestion\",\n  \"description\": \"Please consider showing the pickup contact details more clearly.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Request completed successfully', function () { pm.expect(pm.response.code).to.be.within(200,299); });",
+                  "pm.test('Error responses include a useful message', function () { if (pm.response.code >= 400) pm.expect(pm.response.json()).to.have.property('error'); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { try { const data = pm.response.json(); if (data.token) { pm.environment.set('token', data.token); if (data.user?.role) pm.environment.set(data.user.role + 'Token', data.token); if (data.donation?._id) pm.environment.set('donationId', data.donation._id); if (data.request?._id) pm.environment.set('requestId', data.request._id); if (data.pickup?._id) pm.environment.set('pickupId', data.pickup._id); } if (pm.info.requestName === 'Register NGO' && data.user?._id) pm.environment.set('userId', data.user._id); if (data.items?.[0]?._id) { if (pm.info.requestName === 'Pending NGOs' && !pm.environment.get('userId')) pm.environment.set('userId', data.items[0]._id); if (pm.info.requestName === 'My pickups') { const match = data.items.find(p => p.request?._id === pm.environment.get('requestId')); pm.environment.set('pickupId', (match || data.items[0])._id); } if (pm.info.requestName === 'My requests') pm.environment.set('requestId', data.items[0]._id); if (pm.info.requestName === 'List notifications') pm.environment.set('notificationId', data.items[0]._id); if (['Admin reports list','My reports'].includes(pm.info.requestName)) pm.environment.set('reportId', data.items[0]._id); } } catch (_) {} }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create complaint",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/reports",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reports"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"complaint\",\n  \"subject\": \"Collection issue\",\n  \"description\": \"The pickup details need administrator review.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Request completed successfully', function () { pm.expect(pm.response.code).to.be.within(200,299); });",
+                  "pm.test('Error responses include a useful message', function () { if (pm.response.code >= 400) pm.expect(pm.response.json()).to.have.property('error'); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { try { const data = pm.response.json(); if (data.token) { pm.environment.set('token', data.token); if (data.user?.role) pm.environment.set(data.user.role + 'Token', data.token); if (data.donation?._id) pm.environment.set('donationId', data.donation._id); if (data.request?._id) pm.environment.set('requestId', data.request._id); if (data.pickup?._id) pm.environment.set('pickupId', data.pickup._id); } if (pm.info.requestName === 'Register NGO' && data.user?._id) pm.environment.set('userId', data.user._id); if (data.items?.[0]?._id) { if (pm.info.requestName === 'Pending NGOs' && !pm.environment.get('userId')) pm.environment.set('userId', data.items[0]._id); if (pm.info.requestName === 'My pickups') { const match = data.items.find(p => p.request?._id === pm.environment.get('requestId')); pm.environment.set('pickupId', (match || data.items[0])._id); } if (pm.info.requestName === 'My requests') pm.environment.set('requestId', data.items[0]._id); if (pm.info.requestName === 'List notifications') pm.environment.set('notificationId', data.items[0]._id); if (['Admin reports list','My reports'].includes(pm.info.requestName)) pm.environment.set('reportId', data.items[0]._id); } } catch (_) {} }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "My reports",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/reports",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reports"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Request completed successfully', function () { pm.expect(pm.response.code).to.be.within(200,299); });",
+                  "pm.test('Error responses include a useful message', function () { if (pm.response.code >= 400) pm.expect(pm.response.json()).to.have.property('error'); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { try { const data = pm.response.json(); if (data.token) { pm.environment.set('token', data.token); if (data.user?.role) pm.environment.set(data.user.role + 'Token', data.token); if (data.donation?._id) pm.environment.set('donationId', data.donation._id); if (data.request?._id) pm.environment.set('requestId', data.request._id); if (data.pickup?._id) pm.environment.set('pickupId', data.pickup._id); } if (pm.info.requestName === 'Register NGO' && data.user?._id) pm.environment.set('userId', data.user._id); if (data.items?.[0]?._id) { if (pm.info.requestName === 'Pending NGOs' && !pm.environment.get('userId')) pm.environment.set('userId', data.items[0]._id); if (pm.info.requestName === 'My pickups') { const match = data.items.find(p => p.request?._id === pm.environment.get('requestId')); pm.environment.set('pickupId', (match || data.items[0])._id); } if (pm.info.requestName === 'My requests') pm.environment.set('requestId', data.items[0]._id); if (pm.info.requestName === 'List notifications') pm.environment.set('notificationId', data.items[0]._id); if (['Admin reports list','My reports'].includes(pm.info.requestName)) pm.environment.set('reportId', data.items[0]._id); } } catch (_) {} }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update report status",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/reports/{{reportId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reports",
+                "{{reportId}}",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"reviewing\",\n  \"adminNote\": \"We received your message and are reviewing it.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Request completed successfully', function () { pm.expect(pm.response.code).to.be.within(200,299); });",
+                  "pm.test('Error responses include a useful message', function () { if (pm.response.code >= 400) pm.expect(pm.response.json()).to.have.property('error'); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { try { const data = pm.response.json(); if (data.token) { pm.environment.set('token', data.token); if (data.user?.role) pm.environment.set(data.user.role + 'Token', data.token); if (data.donation?._id) pm.environment.set('donationId', data.donation._id); if (data.request?._id) pm.environment.set('requestId', data.request._id); if (data.pickup?._id) pm.environment.set('pickupId', data.pickup._id); } if (pm.info.requestName === 'Register NGO' && data.user?._id) pm.environment.set('userId', data.user._id); if (data.items?.[0]?._id) { if (pm.info.requestName === 'Pending NGOs' && !pm.environment.get('userId')) pm.environment.set('userId', data.items[0]._id); if (pm.info.requestName === 'My pickups') { const match = data.items.find(p => p.request?._id === pm.environment.get('requestId')); pm.environment.set('pickupId', (match || data.items[0])._id); } if (pm.info.requestName === 'My requests') pm.environment.set('requestId', data.items[0]._id); if (pm.info.requestName === 'List notifications') pm.environment.set('notificationId', data.items[0]._id); if (['Admin reports list','My reports'].includes(pm.info.requestName)) pm.environment.set('reportId', data.items[0]._id); } } catch (_) {} }"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
